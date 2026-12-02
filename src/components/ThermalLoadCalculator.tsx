@@ -69,7 +69,7 @@ import { defaultEquipmentPresetService } from '../services/equipmentPresetServic
 import { defaultParametricCadSyncService } from '../services/parametricCadSyncService';
 
 export const ThermalLoadCalculator: React.FC = React.memo(() => {
-  const [activeTab, setActiveTab] = useState<'calc' | 'vector' | 'cad' | 'materials' | 'bioclimatic'>('calc');
+  const [activeTab, setActiveTab] = useState<'calc' | 'vector' | 'cad' | 'materials' | 'bioclimatic' | 'teardown3d'>('calc');
   const [selectedCadEnvId, setSelectedCadEnvId] = useState<string>('');
   const [standardMode, setStandardMode] = useState<StandardMode>('ABNT');
 
@@ -396,13 +396,23 @@ export const ThermalLoadCalculator: React.FC = React.memo(() => {
               </button>
               <button
                 onClick={() => setActiveTab('cad')}
-                className={`px-3 py-1.5 rounded-lg transition-all flex items-center gap-1.5 ${
+                className={`px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 ${
                   activeTab === 'cad' 
                     ? 'bg-cyan-600 text-white shadow-md' 
                     : 'text-slate-400 hover:text-white hover:bg-slate-900'
                 }`}
               >
                 <Box className="w-3.5 h-3.5 text-cyan-400" /> Modelagem 3D & CAD
+              </button>
+              <button
+                onClick={() => setActiveTab('teardown3d')}
+                className={`px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 ${
+                  activeTab === 'teardown3d' 
+                    ? 'bg-cyan-600 text-white shadow-md' 
+                    : 'text-slate-400 hover:text-white hover:bg-slate-900'
+                }`}
+              >
+                <Snowflake className="w-3.5 h-3.5 text-cyan-400" /> Simulador 3D PMOC (Explodido)
               </button>
               <button
                 onClick={() => setIsMaterialModalOpen(true)}
@@ -1206,6 +1216,37 @@ export const ThermalLoadCalculator: React.FC = React.memo(() => {
                 setActiveTab('calc');
               }}
             />
+          </main>
+        )}
+
+        {/* ABA 6: SIMULADOR 3D HVAC & INSPEÇÃO NORMATIVA PMOC (TEARDOWN EXPLODIDO) */}
+        {activeTab === 'teardown3d' && (
+          <main className="space-y-4">
+            <div className="flex items-center justify-between bg-slate-900/90 border border-slate-800 rounded-2xl p-4">
+              <div>
+                <h2 className="text-sm font-bold text-white">
+                  Simulador 3D em Vista Explodida: UTA / Fan-Coil, Serpentina Cu/Al, Bandeja e Compressor Scroll
+                </h2>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Inspeção interativa peça por peça conforme Lei 13.589/2018, Portaria MS 3.523/1998 e ABNT NBR 16401
+                </p>
+              </div>
+              <a
+                href="/simulators/hvac-pmoc-teardown.html"
+                target="_blank"
+                rel="noreferrer"
+                className="px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold transition-colors"
+              >
+                Abrir em Tela Cheia
+              </a>
+            </div>
+            <div className="w-full h-[680px] rounded-2xl overflow-hidden border border-slate-800 bg-slate-950">
+              <iframe
+                src="/simulators/hvac-pmoc-teardown.html"
+                title="Simulador 3D HVAC & PMOC - NBR 16401"
+                className="w-full h-full border-0"
+              />
+            </div>
           </main>
         )}
 

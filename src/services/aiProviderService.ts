@@ -20,7 +20,7 @@ export const PROVIDER_DISPLAY_NAMES: Record<AiProvider, string> = {
 export const DEFAULT_PROVIDER_MODELS: Record<AiProvider, string[]> = {
   openai: ['gpt-4o', 'gpt-4o-mini', 'gpt-3.5-turbo', 'o3-mini'],
   anthropic: ['claude-3-5-sonnet-20241022', 'claude-3-5-haiku-20241022', 'claude-3-haiku-20240307'],
-  gemini: ['gemini-2.0-flash', 'gemini-1.5-pro', 'gemini-1.5-flash', 'gemini-2.0-flash-lite'],
+  gemini: ['gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'gemini-2.5-flash'],
   groq: ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant', 'mixtral-8x7b-32768'],
   openrouter: [
     'anthropic/claude-3.5-sonnet',
@@ -266,7 +266,9 @@ export async function testConnection(
               parts: [{ text: 'Ping test. Responda APENAS com OK.' }]
             }
           ],
-          generationConfig: { maxOutputTokens: 5 }
+          generationConfig: effectiveModel.startsWith('gemini-4')
+            ? { thinkingConfig: { thinkingLevel: 'MEDIUM' } }
+            : { maxOutputTokens: 5 }
         })
       });
     } else {
@@ -398,7 +400,9 @@ export async function generateCompletion(
             parts: [{ text: fullText }]
           }
         ],
-        generationConfig: { temperature: 0.2 }
+        generationConfig: effectiveModel.startsWith('gemini-4')
+          ? { thinkingConfig: { thinkingLevel: 'MEDIUM' } }
+          : { temperature: 0.2 }
       })
     });
 

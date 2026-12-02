@@ -25,9 +25,10 @@
   * **ABNT NBR 16401-1:** Standard Brazilian method with calibrated thermal transfer coefficients ($U$) and psychrometrics.
   * **ASHRAE RTS (Radiant Time Series):** Conduction Time Factors (CTF) and dynamic radiative heat delay.
   * **ISO 52016-1:** Hourly dynamic thermal balance calculation.
-* 🧊 **Interactive 3D WebGL Viewport (`HvacCadViewer.tsx`)**:
+* 🧊 **Interactive 3D WebGL Viewport (`HvacCadViewer.tsx`) & 3D PMOC Teardown (`public/simulators/hvac-pmoc-teardown.html`)**:
   * Powered by **Three.js** with camera presets (Isometric, Top/2D Floorplan, Front View).
   * Realistic architectural shading, transparent wall toggle, and strict GPU VRAM lifecycle management (`dispose()` on geometry, material, and textures).
+  * Embedded offline 3D exploded-view HVAC/PMOC teardown simulator and updated AI provider routing (`src/services/aiProviderService.ts`).
 * ✏️ **2D Parametric Vector CAD Editor (`HvacVectorCanvasEditor.tsx`)**:
   * Interactive HTML5 Canvas with grid snapping, orthogonal projection, door/window placement, and Shoelace polygon area calculation.
   * Native AutoCAD DXF (ASCII) and Wavefront OBJ 3D export.
