@@ -36,6 +36,11 @@
     "vite": "^8.3.1",
     "vitest": "^5.0.2"
   },
+  "overrides": {
+    "glob": "14.0.7",
+    "minimatch": "11.0.10",
+    "tar": "8.0.5"
+  },
   "build": {
     "appId": "com.hvac.thermal-load-calculator",
     "productName": "ThermalLoadCalculator",
