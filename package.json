@@ -4,6 +4,7 @@
   "license": "MIT",
   "author": "Luca Rodrigues Gomes de Sant'Anna <lucasantannaeng@gmail.com>",
   "type": "module",
+  "main": "electron/main.cjs",
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
@@ -37,6 +38,7 @@
     "vitest": "^5.0.2"
   },
   "overrides": {
+    "es-toolkit": ">=1.53.1",
     "glob": "14.0.7",
     "minimatch": "11.0.10",
     "tar": "8.0.5"

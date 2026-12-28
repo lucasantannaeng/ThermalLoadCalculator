@@ -42,4 +42,38 @@ describe('HVAC Thermal Load Calculator Industrial - Testes Normativos ABNT NBR 1
     expect(result.sugerida).toMatch(/BTU\/h/);
     expect(result.potenciaEstimadaKW).toBeGreaterThan(0);
   });
+
+  it('deve preservar qty: 0, roofArea: 0 e protection: 0 usando ?? sem fallback falsy', () => {
+    const envZero: HVACEnvironment = {
+      id: 'env-zero-1',
+      name: 'Sala Protegida',
+      area: 20,
+      height: 3.0,
+      occupants: 0,
+      activity: 'residencial',
+      zonaId: 3,
+      lightingWatts: 0,
+      hasRoof: true,
+      roofType: 'laje_simples',
+      roofArea: 0,
+      walls: [],
+      windows: [
+        { id: 1, area: 4, orientation: 'oeste', glassType: 'simples', protection: 0 }
+      ],
+      equipment: [
+        { id: 1, name: 'Servidor', watts: 500, qty: 0 }
+      ]
+    };
+
+    const result = calculateEnvironmentThermalLoad(envZero);
+    expect(result.breakdown.equipamentos).toBe(0);
+    expect(result.breakdown.telhado).toBe(0);
+
+    const envUnprotected = {
+      ...envZero,
+      windows: [{ id: 1, area: 4, orientation: 'oeste' as const, glassType: 'simples' as const, protection: 1.0 }]
+    };
+    const resUnprotected = calculateEnvironmentThermalLoad(envUnprotected);
+    expect(result.breakdown.janelas).toBeLessThan(resUnprotected.breakdown.janelas);
+  });
 });

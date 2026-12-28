@@ -10,6 +10,8 @@ import {
   removeProviderConfig,
   testConnection,
   generateCompletion,
+  hydrateSecretsFromElectron,
+  validateBaseUrl,
   DEFAULT_PROVIDER_MODELS
 } from '../services/aiProviderService';
 import { parseTextToCad, parseTextToCadWithLlm } from '../services/textToCadService';
@@ -164,7 +166,7 @@ describe('AI Multi-Provider Service & Text-to-CAD LLM Integration', () => {
       );
     });
 
-    it('deve fazer requisição para Gemini no formato generateContent', async () => {
+    it('deve fazer requisição para Gemini no formato generateContent usando header x-goog-api-key', async () => {
       saveProviderConfig({
         provider: 'gemini',
         apiKey: 'AIzaSy-valid-key',
@@ -183,9 +185,204 @@ describe('AI Multi-Provider Service & Text-to-CAD LLM Integration', () => {
       expect(responseText).toBe('Resposta simulada do Gemini Pro');
 
       expect(global.fetch).toHaveBeenCalledWith(
-        expect.stringContaining('https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-pro:generateContent'),
-        expect.any(Object)
+        'https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-pro:generateContent',
+        expect.objectContaining({
+          method: 'POST',
+          headers: expect.objectContaining({
+            'x-goog-api-key': 'AIzaSy-valid-key'
+          })
+        })
       );
+    });
+  });
+
+  describe('3b. Regressões de Segurança (localStorage, x-goog-api-key, baseUrl & Electron safeStorage)', () => {
+    const createMockStorage = () => {
+      const store: Record<string, string> = {};
+      return {
+        getItem: (key: string) => (key in store ? store[key] : null),
+        setItem: (key: string, value: string) => { store[key] = String(value); },
+        removeItem: (key: string) => { delete store[key]; },
+        clear: () => { Object.keys(store).forEach(k => delete store[k]); }
+      };
+    };
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it('(a) saveProviderConfig nunca grava apiKey no localStorage e remove apiKey legado na leitura', () => {
+      const mockStorage = createMockStorage();
+      vi.stubGlobal('window', { localStorage: mockStorage });
+
+      saveProviderConfig({
+        provider: 'openai',
+        apiKey: 'sk-secret-never-in-storage',
+        model: 'gpt-4o',
+        active: true,
+        baseUrl: 'https://api.openai.com/v1/chat/completions',
+        customModel: 'gpt-4o-custom'
+      });
+
+      const raw = mockStorage.getItem('hvac_ai_provider_configs');
+      expect(raw).toBeTruthy();
+      expect(raw).not.toContain('sk-secret-never-in-storage');
+
+      const parsed = JSON.parse(raw!);
+      expect(parsed.openai).toEqual({
+        provider: 'openai',
+        model: 'gpt-4o',
+        active: true,
+        baseUrl: 'https://api.openai.com/v1/chat/completions',
+        customModel: 'gpt-4o-custom'
+      });
+      expect('apiKey' in parsed.openai).toBe(false);
+
+      // Chave continua disponível em memória durante a sessão
+      expect(getProviderConfig('openai')?.apiKey).toBe('sk-secret-never-in-storage');
+
+      // Simula legado com plaintext apiKey no localStorage e verifica remoção automática na leitura
+      removeProviderConfig('openai');
+      mockStorage.setItem(
+        'hvac_ai_provider_configs',
+        JSON.stringify({
+          anthropic: {
+            provider: 'anthropic',
+            apiKey: 'sk-legacy-plaintext-key',
+            model: 'claude-3-5-sonnet-20241022',
+            active: true
+          }
+        })
+      );
+
+      const configsAfterRead = getProviderConfigs();
+      expect(configsAfterRead.anthropic?.apiKey).toBe('');
+      const cleanedRaw = mockStorage.getItem('hvac_ai_provider_configs');
+      expect(cleanedRaw).not.toContain('sk-legacy-plaintext-key');
+      expect('apiKey' in JSON.parse(cleanedRaw!).anthropic).toBe(false);
+    });
+
+    it('(b) requisições Gemini enviam chave via header x-goog-api-key e nunca ?key= na URL', async () => {
+      const fetchMock = vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          candidates: [{ content: { parts: [{ text: 'OK' }] } }]
+        })
+      } as Response);
+      global.fetch = fetchMock;
+
+      const testRes = await testConnection('gemini', '  AIzaSy-test-header-only  ', 'gemini-2.5-flash');
+      expect(testRes.success).toBe(true);
+
+      const [testUrl, testInit] = fetchMock.mock.calls[0];
+      expect(String(testUrl)).not.toContain('?key=');
+      expect(String(testUrl)).not.toContain('AIzaSy-test-header-only');
+      expect((testInit as RequestInit).headers).toMatchObject({
+        'x-goog-api-key': 'AIzaSy-test-header-only'
+      });
+
+      await generateCompletion('Teste Gemini', undefined, {
+        provider: 'gemini',
+        apiKey: 'AIzaSy-completion-header',
+        model: 'gemini-2.5-flash',
+        active: true
+      });
+
+      const [compUrl, compInit] = fetchMock.mock.calls[1];
+      expect(String(compUrl)).not.toContain('?key=');
+      expect(String(compUrl)).not.toContain('AIzaSy-completion-header');
+      expect((compInit as RequestInit).headers).toMatchObject({
+        'x-goog-api-key': 'AIzaSy-completion-header'
+      });
+    });
+
+    it('(c) rejeita baseUrl plaintext http://evil.example e permite https://, http://localhost e http://127.0.0.1', async () => {
+      const fetchMock = vi.fn();
+      global.fetch = fetchMock;
+
+      expect(() =>
+        saveProviderConfig({
+          provider: 'openai',
+          apiKey: 'sk-test-key',
+          model: 'gpt-4o',
+          active: true,
+          baseUrl: 'http://evil.example/v1/chat/completions'
+        })
+      ).toThrow(/URL base inválida/);
+
+      const connResult = await testConnection(
+        'openai',
+        'sk-test-key',
+        'gpt-4o',
+        'http://evil.example/v1/chat/completions'
+      );
+      expect(connResult.success).toBe(false);
+      expect(connResult.message).toContain('URL base inválida');
+
+      await expect(
+        generateCompletion('ping', undefined, {
+          provider: 'openai',
+          apiKey: 'sk-test-key',
+          model: 'gpt-4o',
+          active: true,
+          baseUrl: 'http://evil.example/v1/chat/completions'
+        })
+      ).rejects.toThrow(/URL base inválida/);
+
+      expect(fetchMock).not.toHaveBeenCalled();
+
+      expect(validateBaseUrl('https://api.openai.com/v1/chat/completions')).toBe(
+        'https://api.openai.com/v1/chat/completions'
+      );
+      expect(validateBaseUrl('http://localhost:11434/v1/chat/completions')).toBe(
+        'http://localhost:11434/v1/chat/completions'
+      );
+      expect(validateBaseUrl('http://127.0.0.1:31415/v1/chat/completions')).toBe(
+        'http://127.0.0.1:31415/v1/chat/completions'
+      );
+    });
+
+    it('sincroniza e hidrata chaves via bridge Electron safeStorage quando disponível', async () => {
+      const mockStorage = createMockStorage();
+      const secretsBacking: Record<string, string> = {};
+      const aiSecretsSet = vi.fn(async (provider: AiProvider, key: string) => {
+        secretsBacking[provider] = key;
+        return { success: true };
+      });
+      const aiSecretsGet = vi.fn(async (provider: AiProvider) => secretsBacking[provider] || null);
+      const aiSecretsDelete = vi.fn(async (provider: AiProvider) => {
+        delete secretsBacking[provider];
+        return { success: true };
+      });
+      const aiSecretsStatus = vi.fn(async () => ({
+        available: true,
+        providers: Object.keys(secretsBacking) as AiProvider[]
+      }));
+
+      vi.stubGlobal('window', {
+        localStorage: mockStorage,
+        electronAPI: {
+          aiSecretsStatus,
+          aiSecretsGet,
+          aiSecretsSet,
+          aiSecretsDelete
+        }
+      });
+
+      saveProviderConfig({
+        provider: 'groq',
+        apiKey: 'gsk-electron-safe-key',
+        model: 'llama-3.3-70b-versatile',
+        active: true
+      });
+      expect(aiSecretsSet).toHaveBeenCalledWith('groq', 'gsk-electron-safe-key');
+
+      secretsBacking['gemini'] = 'AIzaSy-from-safestorage';
+      const hydrated = await hydrateSecretsFromElectron();
+      expect(hydrated.gemini).toBe('AIzaSy-from-safestorage');
+
+      removeProviderConfig('groq');
+      expect(aiSecretsDelete).toHaveBeenCalledWith('groq');
     });
   });
 

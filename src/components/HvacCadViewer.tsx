@@ -24,7 +24,7 @@ import {
 import { HVACEnvironment, HVACResult } from '../types/hvac';
 import { ParsedGeometry, CameraPreset, HvacCadViewerProps } from '../types/cad';
 import { parseTextToCadWithLlm } from '../services/textToCadService';
-import { getActiveProvider, PROVIDER_DISPLAY_NAMES } from '../services/aiProviderService';
+import { getActiveProvider, hydrateSecretsFromElectron, PROVIDER_DISPLAY_NAMES } from '../services/aiProviderService';
 import { downloadDXFFile, downloadOBJFile } from '../services/cadExporterService';
 import { calculateEnvironmentThermalLoad } from '../utils/hvacCalculations';
 import { AiKeyManagerModal } from './AiKeyManagerModal';
@@ -407,6 +407,10 @@ export const HvacCadViewer: React.FC<HvacCadViewerProps> = React.memo(({
   }, [promptText, environment.id, environment.name, onEnvironmentUpdate, isGenerating]);
 
   const activeProvider = useMemo(() => getActiveProvider(), [isAiModalOpen]);
+
+  useEffect(() => {
+    void hydrateSecretsFromElectron();
+  }, []);
 
   return (
     <div className="space-y-4">

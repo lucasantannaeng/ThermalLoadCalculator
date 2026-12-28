@@ -61,7 +61,7 @@ export const calculateISO24h = (env: HVACEnvironment): HVACResult24h => {
   const H_ve = 1200 * q_v; // Air density * spec heat ~ 1200 J/(m³·K)
 
   // 3. Capacitância Térmica da Zona C_m (J/K) - ISO 52016-1 Classe Média/Pesada (165 kJ/m²K)
-  const Cm = 165000 * area; 
+  const Cm = area > 0 ? 165000 * area : 0;
   let T_node = 24.0; // Temperatura inicial do nó de massa interior (°C)
   const T_setpoint = 24.0; // Setpoint de conforto (°C)
 
@@ -78,7 +78,7 @@ export const calculateISO24h = (env: HVACEnvironment): HVACResult24h => {
     const pessWatts = (env.occupants || 0) * cargaPessoa * diversity;
     const ilumWatts = (env.lightingWatts || 0) * diversity;
     const equipWatts = (env.equipment || []).reduce(
-      (acc, eq) => acc + (eq.watts || 0) * (eq.qty || 1), 0
+      (acc, eq) => acc + (eq.watts || 0) * (eq.qty ?? 1), 0
     ) * diversity;
 
     // Ganhos Solares em Janelas e Paredes (W)
@@ -104,8 +104,11 @@ export const calculateISO24h = (env: HVACEnvironment): HVACResult24h => {
 
     // Atualização da temperatura da massa térmica T_node conforme ISO 52016-1
     const totalGainWatts = pessWatts + ilumWatts + equipWatts + solarJanelasWatts + solarParedesWatts + solarTelhadoWatts;
-    const thermalInertiaDamping = (Cm / 3600) * (T_node - T_setpoint); // W
-    T_node = T_setpoint + 0.05 * deltaT_h + 0.02 * (totalGainWatts / (Cm / 3600));
+    const cmHourly = Cm / 3600;
+    const thermalInertiaDamping = cmHourly > 0 ? cmHourly * (T_node - T_setpoint) : 0; // W
+    T_node = cmHourly > 0
+      ? T_setpoint + 0.05 * deltaT_h + 0.02 * (totalGainWatts / cmHourly)
+      : T_setpoint + 0.05 * deltaT_h;
 
     // Carga Térmica por componente (em BTU/h) com acoplamento dinâmico 5R1C
     const infiltracao = Math.round(H_ve * deltaT_h * WATT_TO_BTU);

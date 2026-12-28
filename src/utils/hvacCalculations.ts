@@ -55,7 +55,7 @@ export const calculateEnvironmentThermalLoad = (env: HVACEnvironment): HVACResul
   const iluminacaoBTU = (env.lightingWatts || 0) * WATT_TO_BTU;
 
   // 4. Equipamentos Elétricos
-  const equipamentosWatts = (env.equipment || []).reduce((acc: number, eq: Equipment) => acc + ((eq.watts || 0) * (eq.qty || 1)), 0);
+  const equipamentosWatts = (env.equipment || []).reduce((acc: number, eq: Equipment) => acc + ((eq.watts || 0) * (eq.qty ?? 1)), 0);
   const equipamentosBTU = equipamentosWatts * WATT_TO_BTU;
 
   // 5. Cobertura / Telhado
@@ -64,7 +64,7 @@ export const calculateEnvironmentThermalLoad = (env: HVACEnvironment): HVACResul
     const matObj = (env.customCatalog?.telhados?.find(m => m.id === env.roofType)) || TELHADO_MATERIAIS[env.roofType];
     const U = matObj ? matObj.uFactor : 2.0;
     const cltd = 15;
-    telhadoBTU = U * (env.roofArea || area) * cltd * WATT_TO_BTU;
+    telhadoBTU = U * (env.roofArea ?? area) * cltd * WATT_TO_BTU;
   }
 
   // 6. Paredes Externas
@@ -83,7 +83,7 @@ export const calculateEnvironmentThermalLoad = (env: HVACEnvironment): HVACResul
     const matObj = (env.customCatalog?.vidros?.find(m => m.id === win.glassType)) || VIDRO_MATERIAIS[win.glassType];
     const U = matObj ? matObj.uFactor : 5.7;
     janelasConducaoWatts += U * (win.area || 0) * deltaT;
-    janelasSolarWatts += (win.area || 0) * (SHGF_VIDRO[win.orientation] || 150) * (win.protection || 1.0);
+    janelasSolarWatts += (win.area || 0) * (SHGF_VIDRO[win.orientation] || 150) * (win.protection ?? 1.0);
   });
 
   const janelasBTU = (janelasConducaoWatts + janelasSolarWatts) * WATT_TO_BTU;

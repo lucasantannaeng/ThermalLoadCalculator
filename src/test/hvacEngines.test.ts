@@ -76,6 +76,22 @@ describe('HVAC Multi-Standard 24h Engines', () => {
       expect(resultISO.peakTotalBTU).toBeGreaterThan(10000);
       expect(resultISO.breakdown.paredes).toBeGreaterThanOrEqual(0);
     });
+
+    it('não deve gerar NaN ou Infinity quando area for 0 (Cm = 0)', () => {
+      const zeroAreaEnv: HVACEnvironment = {
+        ...sampleEnv,
+        area: 0,
+        roofArea: 0,
+      };
+      const resultISO = calculateISO24h(zeroAreaEnv);
+      expect(Number.isFinite(resultISO.total)).toBe(true);
+      expect(Number.isNaN(resultISO.total)).toBe(false);
+      expect(Number.isFinite(resultISO.peakTotalBTU)).toBe(true);
+      for (const h of resultISO.hourlyProfile) {
+        expect(Number.isFinite(h.total)).toBe(true);
+        expect(Number.isFinite(h.paredes)).toBe(true);
+      }
+    });
   });
 
   describe('HVAC Engine Factory (hvacEngineFactory.ts)', () => {

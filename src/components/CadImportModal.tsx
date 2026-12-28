@@ -134,6 +134,12 @@ export const CadImportModal: React.FC<CadImportModalProps> = React.memo(({
       return;
     }
 
+    const MAX_CAD_FILE_BYTES = 10 * 1024 * 1024;
+    if (file.size > MAX_CAD_FILE_BYTES) {
+      setErrorMsg('O arquivo CAD excede o limite máximo de 10 MB.');
+      return;
+    }
+
     setErrorMsg(null);
     setFileName(name);
     setFileType(ext as 'dxf' | 'svg');

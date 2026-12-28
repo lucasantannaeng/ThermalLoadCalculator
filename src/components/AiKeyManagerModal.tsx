@@ -28,7 +28,8 @@ import {
   removeProviderConfig,
   getActiveProvider,
   setActiveProvider,
-  testConnection
+  testConnection,
+  hydrateSecretsFromElectron
 } from '../services/aiProviderService';
 
 export interface AiKeyManagerModalProps {
@@ -85,6 +86,11 @@ export const AiKeyManagerModal: React.FC<AiKeyManagerModalProps> = React.memo(({
   useEffect(() => {
     if (isOpen) {
       loadProviderConfig(selectedProvider);
+      void hydrateSecretsFromElectron().then((hydrated) => {
+        if (Object.keys(hydrated).length > 0) {
+          loadProviderConfig(selectedProvider);
+        }
+      });
     }
   }, [isOpen, selectedProvider, loadProviderConfig]);
 
@@ -120,7 +126,15 @@ export const AiKeyManagerModal: React.FC<AiKeyManagerModalProps> = React.memo(({
       customModel: customModel.trim() || undefined
     };
 
-    saveProviderConfig(newConfig);
+    try {
+      saveProviderConfig(newConfig);
+    } catch (err: any) {
+      setTestResult({
+        success: false,
+        message: err?.message || 'Erro ao validar configuração do provedor.'
+      });
+      return;
+    }
 
     if (activate) {
       setActiveProvider(selectedProvider);
@@ -443,7 +457,7 @@ export const AiKeyManagerModal: React.FC<AiKeyManagerModalProps> = React.memo(({
             <div className="flex items-center gap-2">
               <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
               <span>
-                Segurança Garantida: Chaves salvas apenas no LocalStorage do cliente e enviadas diretamente aos provedores oficiais de IA.
+                Segurança Garantida: Chaves mantidas apenas em memória (ou criptografadas via Electron safeStorage) e enviadas diretamente aos provedores oficiais.
               </span>
             </div>
             <button
